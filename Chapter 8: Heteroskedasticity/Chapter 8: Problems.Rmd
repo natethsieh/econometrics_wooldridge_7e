@@ -1,0 +1,106 @@
+---
+title: "Chapter 8 Problems"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(wooldridge)
+library(car)
+```
+
+1. Which are consequences of heteroskedasticity? 
+
+i and ii
+
+2. Consider lienar model of monthly beer consumption: 
+
+WRite the transformed equation that has a homoskedastic error term 
+
+Divide everything by income
+
+3. False. If OLS is already biased, WLS would not fix anything. 
+
+4. GPA3
+
+i) 
+
+```{r}
+0.900 / 0.166
+
+0.193 / 0.075
+
+0.0014 / 0.0012
+
+```
+
+First two are sig at 5% level, last is not sig at 10% level. This makes sense. 
+
+The standard errors don't make much of a difference as the regular and robust ones are almost the same. 
+
+ii) Why does H0 make sense? 
+
+It makes sense because your term GPA should be highly collinear and correlated with your overall GPA. 
+
+
+iii) Is there an in-season effect on term GPA? 
+
+```{r}
+.157 / 0.08
+````
+
+Yes there is a negative effect, significant to the 5% level. 
+
+Yes it can depend on which standard error you use, though the difference is fairly small. 
+
+5. Smokes. 
+
+i) no, they're almost 1:1
+
+ii) If education increases by 4 years, likelihood of smoking decreases by 12%
+
+iii) After age 
+
+```{r}
+0.020 / (2*0.00026)
+```
+
+Age 38 
+
+iv) If trhey live in a state with restaurant smoking restrictions, they are 10% less likely to smoke.
+
+v) What's the fittted value
+
+```{r}
+0.656 - 0.069 * log(67.44) + 0.012 * log(6500) - 0.029 * 16 + 0.020 * 77 - 0.00026 * 77 ^ 2 - 0.101 * 0 - 0.26 * 0 
+```
+
+5.2% likelihood of smoking. 
+
+6. BP and White tests scenario. 
+
+7. Consider model 
+
+Come back to this with paper
+
+8. ECONMATH
+i) Are regression equations the same?
+```{r}
+data("econmath", package = "wooldridge")
+model <- lm(score ~ male + colgpa + act + male * colgpa + male * act, data = econmath)
+library(car)
+linearHypothesis(model, c("male:colgpa = 0", "male:act = 0"))   
+```
+
+P-value fails to reject that the equations are different. 
+
+
+ii) Are slope coefficients the same?
+
+Same as i
+
+iii) Can we calculate heteroskedasticity robust tests in ii and iii? 
+
+Yes, we have the estimates, the robust standard error, and the residuals and can do this to calculate a heteroskedasticity robust t statistic as in equations i and ii. 
+
+9. Proof based
+

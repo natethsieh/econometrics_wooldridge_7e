@@ -1,0 +1,657 @@
+---
+title: "Chapter 8 Computer Exercises"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(wooldridge)
+library(car)
+```
+```{r}
+# Install if you don't have them yet
+install.packages("sandwich")
+install.packages("lmtest")
+```
+```{r}
+# Load the packages
+library(sandwich)
+library(lmtest)
+```
+
+C1. Consider the model:
+
+$$sleep = \beta_0 + \beta_1*totwrk + \beta_2*educ + \beta_3*age + \beta_4*age ** 2 + \beta_5*yngkid + \beta_6*male + u$$
+
+i) $u = \delta_0 + \delta_1 * male$
+
+ii) SLEEP75
+
+```{r}
+data("sleep75")
+sleep_model <- lm(sleep ~ totwrk + educ + age + I(age^2) + yngkid + male, data = sleep75)
+summary(sleep_model)
+u_hat <- resid(sleep_model)
+u_hat_sq <- u_hat^2
+model_var <- lm(u_hat_sq ~ male, data = sleep75)
+summary(model_var)
+```
+
+iii) Variance is not statistically different between men and women
+
+C2. HPRICE1
+
+i) Get heteroskedasticity robust standard errors for equation 8.17 
+
+```{r}
+data("hprice1")
+# 1. Estimate the standard OLS model first
+model <- lm(price ~ lotsize + sqrft + bdrms, data = hprice1)
+
+# 2. Extract the Design Matrix (X) and the Dependent Variable vector (Y)
+X <- model.matrix(model)
+Y <- hprice1$price
+
+# 3. Extract the residuals (u) and square them
+u <- resid(model)
+u_sq <- u^2
+
+# 4. Create the "Meat" matrix (X^T * Omega * X)
+# Instead of building a giant diagonal matrix for Omega, 
+# we can efficiently compute X^T * diag(u^2) * X using colSums or matrix scaling
+meat <- t(X) %*% (X * u_sq)
+
+# 5. Create the "Bread" matrix: (X^T * X)^(-1)
+bread <- solve(t(X) %*% X)
+
+# 6. Assemble the Sandwich: Bread * Meat * Bread
+vcov_HC0 <- bread %*% meat %*% bread
+
+# 7. Apply the "HC1" small-sample degrees-of-freedom correction
+n <- nrow(X)
+k <- ncol(X) - 1 # number of independent variables (excluding intercept)
+df_correction <- n / (n - k - 1)
+
+vcov_HC1 <- vcov_HC0 * df_correction
+
+# 8. Extract the Robust Standard Errors (Square root of the diagonal elements)
+robust_se <- sqrt(diag(vcov_HC1))
+
+# 9. Format into a nice clean summary table
+coefficients <- coef(model)
+t_stats <- coefficients / robust_se
+p_values <- 2 * pt(abs(t_stats), df = n - k - 1, lower.tail = FALSE)
+
+# Extract standard OLS standard errors
+ols_se <- coef(summary(model))[, "Std. Error"]
+
+# Print the result with side-by-side comparison
+comparison <- data.frame(
+  Estimate = coefficients,
+  OLS_SE = ols_se,
+  Robust_SE = robust_se,
+  t_value = t_stats,
+  p_value = p_values
+)
+
+# Round to 4 decimal places for comparison
+comparison_rounded <- data.frame(
+  Estimate = round(coefficients, 4),
+  OLS_SE = round(ols_se, 4),
+  Robust_SE = round(robust_se, 4),
+  t_value = round(t_stats, 4),
+  p_value = round(p_values, 4)
+)
+
+print("Side-by-side comparison of OLS vs Robust Standard Errors:")
+print(comparison_rounded)
+
+summary(model)
+```
+
+ii) Do the same for 8.18
+
+$$log(price) = \beta_0 + \beta_1*log(lotsize) + \beta_2*log(sqrft) + \beta_3*bdrms + u$$
+
+```{r}
+data("hprice1")
+log_model <- lm(log(price) ~ log(lotsize) + log(sqrft) + bdrms, data = hprice1)
+
+# 2. Extract the Design Matrix (X) and the Dependent Variable vector (Y)
+X <- model.matrix(log_model)
+Y <- log(hprice1$price)
+
+# 3. Extract the residuals (u) and square them
+u <- resid(log_model)
+u_sq <- u^2
+
+# 4. Create the "Meat" matrix (X^T * Omega * X)
+# Instead of building a giant diagonal matrix for Omega, 
+# we can efficiently compute X^T * diag(u^2) * X using colSums or matrix scaling
+meat <- t(X) %*% (X * u_sq)
+
+# 5. Create the "Bread" matrix: (X^T * X)^(-1)
+bread <- solve(t(X) %*% X)
+
+# 6. Assemble the Sandwich: Bread * Meat * Bread
+vcov_HC0 <- bread %*% meat %*% bread
+
+# 7. Apply the "HC1" small-sample degrees-of-freedom correction
+n <- nrow(X)
+k <- ncol(X) - 1 # number of independent variables (excluding intercept)
+df_correction <- n / (n - k - 1)
+
+vcov_HC1 <- vcov_HC0 * df_correction
+
+# 8. Extract the Robust Standard Errors (Square root of the diagonal elements)
+robust_se <- sqrt(diag(vcov_HC1))
+
+# 9. Format into a nice clean summary table
+coefficients <- coef(model)
+t_stats <- coefficients / robust_se
+p_values <- 2 * pt(abs(t_stats), df = n - k - 1, lower.tail = FALSE)
+
+# Extract standard OLS standard errors
+ols_se <- coef(summary(log_model))[, "Std. Error"]
+
+# Print the result with side-by-side comparison
+comparison <- data.frame(
+  Estimate = coefficients,
+  OLS_SE = ols_se,
+  Robust_SE = robust_se,
+  t_value = t_stats,
+  p_value = p_values
+)
+
+# Round to 4 decimal places for comparison
+comparison_rounded <- data.frame(
+  Estimate = round(coefficients, 4),
+  OLS_SE = round(ols_se, 4),
+  Robust_SE = round(robust_se, 4),
+  t_value = round(t_stats, 4),
+  p_value = round(p_values, 4)
+)
+
+print("Side-by-side comparison of OLS vs Robust Standard Errors:")
+print(comparison_rounded)
+
+summary(log_model)
+
+# Using coeftest with sandwich package for robust standard errors
+coeftest(log_model, vcov = vcovHC(log_model, type = "HC1"))
+```
+
+iii) What does this example suggest about heteroskedasticity and the transformation used for the dependent variable?
+
+Clear heteroskedasticity because the robust standard errors changed things. 
+
+Log transform improved statistical significance. 
+
+C3. Apply full White test to 8.18. Using chi-square form of statistic, obtain the p-value. What do you conclude? 
+
+Method 1:
+```{r}
+library(lmtest)
+
+# 1. Fit your original model
+model_price <- lm(price ~ lotsize + sqrft + bdrms, data = hprice1)
+
+# 2. Run the White Test using the formula shortcut
+# This automatically generates all squares and interactions for you
+white_test <- bptest(model_price, varformula = ~ lotsize*sqrft*bdrms + I(lotsize^2) + I(sqrft^2) + I(bdrms^2), data = hprice1)
+
+print(white_test)
+```
+
+Method 2:
+```{r}
+# 1. Get the squared residuals from your original model
+u_sq <- resid(model_price)^2
+
+# 2. Run the auxiliary regression 
+# Includes originals, squares, and interactions (expressed cleanly via the polynomial formula)
+aux_model <- lm(u_sq ~ lotsize + sqrft + bdrms + 
+                       I(lotsize^2) + I(sqrft^2) + I(bdrms^2) + 
+                       lotsize:sqrft + lotsize:bdrms + sqrft:bdrms, 
+                data = hprice1)
+
+# 3. Extract R-squared from this auxiliary regression
+r_sq <- summary(aux_model)$r.squared
+
+# 4. Calculate the LM Test Statistic (Lagrange Multiplier)
+# Formula: LM = n * R-squared
+n <- nrow(hprice1)
+LM_statistic <- n * r_sq
+
+# 5. Calculate the p-value using the Chi-Squared distribution
+# Degrees of freedom (df) = number of independent variables in the auxiliary regression (excluding intercept)
+df_white <- length(coef(aux_model)) - 1
+p_value <- pchisq(LM_statistic, df = df_white, lower.tail = FALSE)
+
+# Print results
+cat("LM Statistic:", LM_statistic, "\n")
+cat("Degrees of Freedom:", df_white, "\n")
+cat("p-value:", p_value, "\n")
+```
+
+We strongly reject the null hypothesis that it is homoskedastic, which means heteroskedasticity is present. 
+
+Above is nice to see the quick method and the math. 
+
+C4. VOTE1 
+
+i) Est voteA 
+
+```{r}
+data("vote1")
+vote_model <-  lm(voteA ~ prtystrA  + democA + log(expendA) + log(expendB), data = vote1)
+summary(vote_model)
+resids <- residuals(vote_model)
+regress_model <- lm(resids ~ prtystrA  + democA + log(expendA) + log(expendB), data = vote1)
+summary(regress_model)
+```
+R squared is 0 because residual vectors should be perfectly orthogonal to the regressors. 
+
+ii) Breusch-Pagan Test. F stat version with  p-value
+```{r}
+vote_model <- lm(voteA ~ prtystrA + democA + log(expendA) + log(expendB), data = vote1)
+u <- residuals(vote_model)
+u_sqd <- u^2
+u_sqd
+bp <- lm(u_sqd ~ prtystrA + democA + log(expendA) + log(expendB), data = vote1)
+summary(bp)
+f_stat <- (summary(bp)$r.squared / (1 - summary(bp)$r.squared)) * ((nrow(vote1) - ncol(bp$model) - 1) / ncol(bp$model))
+f_stat
+p_val <- 1-pf(f_stat, df1 = ncol(bp$model), df2 = nrow(vote1) - ncol(bp$model) - 1)
+p_val
+```
+
+iii) Compute special case of white test and use F stat. What's the p val?
+
+```{r}
+vote_model <- lm(voteA ~ prtystrA + democA + log(expendA) + log(expendB), data = vote1)
+u <- residuals(vote_model)
+u_sqd <- u^2
+
+aux_model <- lm(
+  u_sqd ~ prtystrA + democA + log(expendA) + log(expendB) + 
+  I(prtystrA^2) + I(democA^2) + I(log(expendA)^2) + I(log(expendB)^2) + 
+  prtystrA:democA + prtystrA:log(expendA) + prtystrA:log(expendB) + democA:log(expendA) + democA:log(expendB) + log(expendA):log(expendB), 
+  data = vote1
+)
+
+f_stat <- (summary(aux_model)$r.squared / (1 - summary(aux_model)$r.squared)) * ((nrow(vote1) - ncol(aux_model$model) - 1) / ncol(aux_model$model))
+f_stat
+p_val <- 1-pf(f_stat, df1 = ncol(aux_model$model), df2 = nrow(vote1) - ncol(aux_model$model) - 1)
+p_val
+
+Rejects much more conclusively the null that there is no correlation between residual variance and the regressors. 
+
+C5. PNTSPRD 
+
+i) sprdcvr 
+
+```{r}
+data("pntsprd")
+sprd_model <- lm(sprdcvr ~ 1, data = pntsprd)
+summary(sprd_model)
+
+ttest <- linearHypothesis(sprd_model, "(Intercept) = 0.5")
+print(ttest)
+```
+Fails to reject null at 10% level. 
+
+ii) How many games in sample in neutral court?
+
+```{r}
+sum(pntsprd$neutral)
+
+```
+iii) Estimate the model 
+
+```{r}
+sprd_model2 <- lm(sprdcvr ~ favhome + neutral + fav25 + und25, data = pntsprd)
+summary(sprd_model2)
+coeftest(sprd_model2, vcov = vcovHC(sprd_model2, type = "HC1"))
+```
+
+whether its neutral is both the most practically and stat sig, but not stat sig to a particularly high degree. 
+
+iv) Explain under the null why there is not heteroskedasticity.
+Null is that all coefficients are jointly 0, which means there is no correlation between the regressors and the variance of the error. 
+
+If the null is rejected, that means there is heteroskedasticity. 
+
+
+v)
+```{r}
+u_sprd <- residuals(sprd_model2)
+u_sprd_sq <- u_sprd^2
+
+bp_sprd <- lm(u_sprd_sq ~ favhome + neutral + fav25 + und25, data = pntsprd)
+summary(bp_sprd)
+```
+
+vi) No. Just because the null is rejected and there is heteroskedasticity does not mean that you can strongly predict the coverage of the spread. 
+
+(Is that the right way to say it?)
+
+C6. Model
+$$arr86 = \beta_0 + \beta_1*pcnv + \beta_2*avgsen + \beta_3*tottime + \beta_4*ptime86 + \beta_5*qemp86 + u$$
+
+i) CRIME1
+
+```{r}
+data("crime1")
+head(crime1)
+crime_model <- lm(narr86 ~ pcnv + avgsen + tottime + ptime86 + qemp86, data = crime1)
+summary(crime_model)
+crime_model
+
+fitted_vals <- fitted(crime_model)
+min(fitted_vals)
+max(fitted_vals)
+
+```
+
+ii) Estimate the equation by WLS
+```{r}
+weights <- 1/fitted_vals * (1 - fitted_vals)
+
+crime_model_wls <- lm(narr86 ~ pcnv + avgsen + tottime + ptime86 + qemp86, data = crime1, weights = weights)
+
+summary(crime_model_wls)
+```
+
+
+iii) Use WLS estimates to determine avgsen and tottime are jointly significant.
+
+```{r}
+library(car)
+linearHypothesis(crime_model_wls, c("avgsen = 0", "tottime = 0"))
+```
+Fail to reject null that avgsen and tottime are jointly 0.
+
+C7) LOANAPP
+
+i) C8 in Chp 7. 
+
+$$approve = \beta_0 + \beta_1*white + \beta_2*hrat + \beta_3*obrat + \beta_4*loanprc + \beta_5*unem + \beta_6*male + \beta_7*married + \beta_8*dep + \beta_9*sch + \beta_10*cosign + \beta_11*chist + \beta_12*pubrec + \beta_13*mortlat1 + \beta_14*mortlat2 + \beta_15*vr + u$$
+
+```{r}
+data("loanapp")
+loan_model <- lm(approve ~ white + hrat + obrat + loanprc + unem + male + married + dep + sch + cosign + chist + pubrec + mortlat1 + mortlat2 + vr, data = loanapp)
+summary(loan_model)
+rses <- coeftest(loan_model, vcov = vcovHC(loan_model, type = "HC1"))
+
+beta_white <- coef(loan_model)["white"]
+
+se_white_robust <- sqrt(diag(vcovHC(loan_model, type = "HC1")))["white"]
+
+
+ci_white <- c(
+  lower = beta_white - 1.96 * se_white_robust,
+  upper = beta_white + 1.96 * se_white_robust
+)
+ci_white
+
+```
+
+ii) Get fitted values from i. 
+
+```{r}
+fitted_vals_loan_model <- fitted(loan_model)
+
+min(fitted_vals_loan_model)
+max(fitted_vals_loan_model)
+```
+No values less than 0; yes values greater than 1
+
+Have to do some adjustments (maybe clipping) to apply WLS. 
+
+C8. GPA1
+i) Estimate model relating colGPA to hsGPA, ACT< skipped and PC. Obtain the OLS residuals. 
+
+```{r}
+data("gpa1")
+gpa_model <- lm(colGPA ~ hsGPA + ACT + skipped + PC, data = gpa1)
+summary(gpa_model)
+
+resids_gpa_model <- residuals(gpa_model)
+```
+
+ii) Compute the special case of the White test for heteroskedasticity. In the regression of $u_{i}^2$ on colGPA, colGPA^2, obtain the fitted values, say h_{i}. 
+
+```{r}
+rsids_gpa_model_sq <- resids_gpa_model^2
+aux_gpa_model <- lm(rsids_gpa_model_sq ~ colGPA +I(colPA^2), data = gpa1)
+fitted_aux_gpa_model <- fitted(aux_gpa_model)
+
+summary(aux_gpa_model)
+```
+
+iii) Verify that the fitted values from part (ii) are all strictly positive. Then, obtain the weighted least squares estimates using weights 1/ h_{i}. Compare the WLS estimates for the effect of skipping lectures and the effect of PC ownership with the corresponding OLS estimates. What about their statistical significance? 
+
+```{r}
+min(fitted_aux_gpa_model)
+
+h_fitted_aux_gpa_model <-1/ fitted_aux_gpa_model
+
+gpa_wls <- lm(colGPA ~ hsGPA + ACT + skipped + PC, data = gpa1, weights = h_fitted_aux_gpa_model)
+summary(gpa_wls)
+```
+
+Having a PC improves gpa more than skipping hurts. But skipping is more statistically significant than having a PC.
+
+iv) From iii) derive the heteroskedasticity-robust standard errors for the WLS. 
+
+```{r}
+robust_se_wls <- sqrt(diag(vcovHC(gpa_wls, type = "HC1")))
+robust_se_wls
+summary(gpa_wls)
+```
+They dont change too much. 
+
+C9. Compute OLS and WLS estimates. 
+i) Obtain OLS estimates in 8.35 
+$$cigs = \beta_0 + \beta_1*log(income) + \beta_2*log(cigpric) + \beta_3*educ + \beta_4*age + \beta_5*age^2 + \beta_6*restaurn + u$$
+
+```{r}
+data("smoke")
+smoke_model <- lm(cigs ~ log(income) + log(cigpric) + educ + age + I(age^2) + restaurn, data = smoke)
+```
+
+ii) Obtain hhats for WLS to reproduce 8.36 equation. 
+
+```{r}
+u_hat_smoke <- resid(smoke_model)
+u_hat_sq_smoke <- log(u_hat_smoke^2)
+
+smoke_aux_model <- lm(u_hat_sq_smoke ~ log(income) + log(cigpric) + educ + age + I(age^2) + restaurn, data = smoke)
+smoke_aux_fitted <- fitted(smoke_aux_model)
+hhat <- 1/exp(smoke_aux_fitted)
+
+wls_smoke <- lm(cigs ~ log(income) + log(cigpric) + educ + age + I(age^2) + restaurn, data = smoke, weights = hhat)
+
+summary(wls_smoke)
+```
+
+iii) Skip as reproving what it means to make errors heteroskedasticity robust. 
+
+C10. 401KSUBS
+
+i) OLS estimation + heteroskedasticity robust standard errors.
+
+```{r}
+data("k401ksubs")
+model_401k <- lm(e401k ~ inc + I(inc^2) + age + I(age^2) + male, data = k401ksubs)
+summary(model_401k)
+
+rses_model_401k <- coeftest(loan_model, vcov = vcovHC(loan_model, type = "HC1"))
+```
+
+ii) Special case of White test. 
+
+iii) obtain special case of White test and see if limit to 1, -1, and 0
+
+```{r}
+u_hat_401k <- resid(model_401k)
+u_hat_sq_401k <- u_hat_401k^2
+
+spec_case_401k <- lm(u_hat_sq_401k ~ e401k + I(e401k^2), data = k401ksubs)
+
+spec_case_401k
+# summary(spec_case_401k)
+```
+
+
+iv) Get the firtted values 
+
+```{r}
+fitted_401k <- fitted(model_401k)
+min(fitted_401k)
+max(fitted_401k)
+
+hhats_401k <- fitted_401k * ( 1 - fitted_401k)
+
+wls_model_401k <- lm(e401k ~ inc + I(inc^2) + age + I(age^2) + male, data = k401ksubs, weights = hhats_401k)
+summary(wls_model_401k)
+```
+
+C11. 401KSUBS restricted to fsize = 1
+
+i) Add an interaction term to 8.1
+
+$$nettfa = \beta_0 + \beta_1*inc + \beta_2*I((age - 25)^2) + \beta_3*male + \beta_4*e401k + \beta_5*e401k*inc + u$$
+
+```{r}
+data("k401ksubs")
+k401ksubs_fsize1 <- subset(k401ksubs, fsize == 1)
+model_fsize1 <- lm(nettfa ~ inc + I((age - 25)^2) + male + e401k + e401k:inc, data = k401ksubs_fsize1)
+summary(model_fsize1)
+
+rses_model_fsize1 <- coeftest(model_fsize1, vcov = vcovHC(model_fsize1, type = "HC1"))
+
+rses_model_fsize1
+```
+
+It is statistically significant at the 1% level. 
+
+
+ii) Estimate WLS 1 / inci. Is interaction term stat sig with rse 
+
+```{r}
+u_hat_fsize1 <- resid(model_fsize1)
+u_hat_sq_fsize1 <- u_hat_fsize1^2
+log_u_hat_sq_fsize1 <- log(u_hat_sq_fsize1) 
+
+lm_aux_fsize1 <- lm(log_u_hat_sq_fsize1 ~ inc + I((age - 25)^2) + male + e401k + e401k:inc, data = k401ksubs_fsize1)
+
+fitted_aux_fsize1 <- fitted(lm_aux_fsize1)
+est_var_fsize1 <- exp(fitted_aux_fsize1)
+weights_wls <- 1 / est_var_fsize1
+wls_model_fsize1 <- lm(nettfa ~ inc + I((age - 25)^2) + male + e401k + e401k:inc, data = k401ksubs_fsize1, weights = weights_wls)
+summary(wls_model_fsize1)
+```
+
+Yes it is stat sig. 
+
+
+iii) Discuss WLS coefficient on e401k. Is it of interest by itself? Explain 
+
+No. Not stat sig at all. Makes sense because it now means what is signifnace when income is 0, because rest of effect is put into the interaction term. No one who has 0 income will be eligible for 401k. So it is not of interest by itself.
+
+
+iv) Reestimate the WLS using interaction term e401k (inc - 30); the average incopme. 
+
+```{r}
+model_fsize1_interaction <- lm(nettfa ~ inc + I((age - 25)^2) + male + e401k + e401k:I(inc - 30), data = k401ksubs_fsize1)
+summary(model_fsize1_interaction)
+
+residuals_fsize1_interaction <- residuals(model_fsize1_interaction)
+log_residuals_sq_fsize1_interaction <- log(residuals_fsize1_interaction^2)
+
+lm_aux_fsize1_interaction <- lm(log_residuals_sq_fsize1_interaction ~ inc + I((age - 25)^2) + male + e401k + e401k:I(inc - 30), data = k401ksubs_fsize1)
+
+fitted_aux_fsize1_interaction <- fitted(lm_aux_fsize1_interaction)
+est_var_fsize1_interaction <- exp(fitted_aux_fsize1_interaction)
+weights_wls_interaction <- 1 / est_var_fsize1_interaction
+
+wls_model_fsize1_interaction <- lm(nettfa ~ inc + I((age - 25)^2) + male + e401k + e401k:I(inc - 30), data = k401ksubs_fsize1, weights = weights_wls_interaction)
+summary(wls_model_fsize1_interaction)
+```
+
+Now e401k goes up, which makes sense, because now it is the effect of 401k when income is at the average level.
+
+
+C12. MEAP00 
+
+i) Estimate model. 
+
+$$math4 = \beta_0 + \beta_1*lunch + \beta_2*log(enroll) + \beta_3*log(exppp) + u$$
+
+by OLS and obtain standard errors and RSEs. How do they compare?
+
+```{r}
+data("meap00_01")
+model_meap <- lm(math4 ~ lunch + log(enroll) + log(exppp), data = meap00_01)
+summary(model_meap)
+rses_model_meap <- coeftest(model_meap, vcov = vcovHC(model_meap, type = "HC1"))
+rses_model_meap
+```
+
+Standard errors and robust standard errors are fairly similar
+
+
+ii) Apply special case of white test. What's the F test result and what do you conclude? 
+
+```{r}
+u_hat_meap <- resid(model_meap)
+u_hat_sq_meap <- u_hat_meap^2
+
+aux_meap_model <- lm(u_hat_sq_meap ~ math4 + I(math4^2), data = meap00_01)
+summary(aux_meap_model)
+f_stat_meap <- (summary(aux_meap_model)$r.squared / (1 - summary(aux_meap_model)$r.squared)) * ((nrow(meap00_01) - ncol(aux_meap_model$model) - 1) / ncol(aux_meap_model$model))
+f_stat_meap
+```
+
+Strongly rejects the null that there is no correlation between the regressors and the variance of the error. So there is heteroskedasticity.
+
+iii) Get gis from regression of log(u2) on math, math ^2 
+
+hi = exp(gi)
+
+and use to get WLS estimates. 
+
+```{r}
+# u_hat_sq_meap 
+math4_hat <- fitted(model_meap)
+math4_hat_sq <- math4_hat^2
+
+aux_meap_hats <- lm(log(u_hat_sq_meap) ~ math4_hat + math4_hat_sq, data = meap00_01)
+ghat_is <- fitted(aux_meap_hats)
+hhat_is <- exp(ghat_is)
+
+wls_model_meap <- lm(math4 ~ lunch + log(enroll) + log(exppp), data = meap00_01, weights = 1/hhat_is)
+summary(wls_model_meap)
+
+# Side-by-side comparison of OLS vs WLS
+comparison <- data.frame(
+  Variable = rownames(coef(summary(model_meap))),
+  OLS_Estimate = coef(summary(model_meap))[, "Estimate"],
+  OLS_SE = coef(summary(model_meap))[, "Std. Error"],
+  WLS_Estimate = coef(summary(wls_model_meap))[, "Estimate"],
+  WLS_SE = coef(summary(wls_model_meap))[, "Std. Error"]
+)
+print(comparison)
+```
+
+Not huge differences but there are differenc es. 
+
+iv) Get standard errors for WLS
+
+```{r}
+ses_wls_model_meap <- coeftest(wls_model_meap, vcov = vcovHC(wls_model_meap, type = "HC1"))
+ses_wls_model_meap
+```
+
+v) WLS is more "precise" because the standard errors are smaller. 
