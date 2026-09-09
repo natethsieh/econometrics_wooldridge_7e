@@ -655,3 +655,128 @@ ses_wls_model_meap
 ```
 
 v) WLS is more "precise" because the standard errors are smaller. 
+
+
+C13. FERTIL2
+
+i) Estimate the model
+$$children = \beta_0 + \beta_1*age + \beta_2*age**2 + \beta_3*educ + \beta_4*electric + \beta_5*urban + u$$
+
+Report robust standard errors. 
+```{r}
+data("fertil2")
+children_model <- lm(children ~ age + I(age^2) + educ + electric + urban, data = fertil2)
+summary(children_model)
+robust_se_children_model <- coeftest(children_model, vcov = vcovHC(children_model, type = "HC1"))
+robust_se_children_model
+```
+
+No they are not always larger. For example the RSE for electric is smaller than the standard error. 
+
+ii) Add the three religious dummy variables and test if they are jointnly sig. 
+
+P values for nonrobust and robust test. 
+
+```{r}
+religion_model <- lm(children ~ age + I(age^2) + educ + electric + urban + spirit + protest + catholic, data = fertil2)
+summary(religion_model)
+
+# Non-robust test
+linearHypothesis(religion_model, c("spirit = 0", "protest = 0", "catholic = 0"))
+
+# Robust test
+linearHypothesis(religion_model, c("spirit = 0", "protest = 0", "catholic = 0"), vcov = vcovHC(religion_model, type = "HC1"))
+```
+
+iii) obtain fitted vals and the residuals. Regress u^2 on y, $y^{2}$ and test joint signifificance of two regressors. Conclude that heteroskedasticityis present in the equation for children. 
+
+```{r}
+u_hat_children <- resid(children_model)
+u_hat_sq_children <- u_hat_children^2
+fitted_children <- fitted(children_model)
+
+# Auxiliary regression: u^2 on y-hat and y-hat^2
+aux_children <- lm(u_hat_sq_children ~ fitted_children + I(fitted_children^2))
+summary(aux_children)
+
+# Joint significance of the two regressors (special-case White test)
+# F-test version
+linearHypothesis(aux_children, c("fitted_children = 0", "I(fitted_children^2) = 0"))
+
+# LM (chi-square) version: LM = n * R-squared
+n <- nrow(fertil2)
+r_sq_aux <- summary(aux_children)$r.squared
+LM_stat <- n * r_sq_aux
+p_value_LM <- pchisq(LM_stat, df = 2, lower.tail = FALSE)
+
+cat("LM Statistic:", LM_stat, "\n")
+cat("p-value:", p_value_LM, "\n")
+```
+
+Definitely present. 
+
+iv) Fuck i don't remember it's been like a month since I read this chapter. 
+
+C14. BEAUTY
+
+i) EStimate model 
+$$lwage = \beta_0 + \beta_1*belavg + \beta_2*abvavg + \beta_3*female + \beta_4*educ + \beta_5*exper + \beta_6*exper**2 + u$$
+
+Report results using heteroskedasticity robust standard errors.
+
+```{r}
+data("beauty")
+beauty_model <- lm(lwage ~ belavg + abvavg + female + educ + exper + I(exper^2), data = beauty)
+summary(beauty_model)
+robust_se_beauty_model <- coeftest(beauty_model, vcov = vcovHC(beauty_model, type = "HC1"))
+robust_se_beauty_model
+```
+Surprised education has a positive effect and being abv average in looks has a negative effect, even if just slightly. 
+
+Coefficient on femaile is practically significant and statistically significant. 
+
+ii) Add interactions of female with all other explanatory variables. Compute the F test of the five inkteractions and a heteroskedasticity robust version. Does it change the outcome in any important ways?
+```{r}
+interaction_model <- lm(lwage ~ belavg + abvavg + female + educ + exper + I(exper^2) + female:belavg + female:abvavg + female:educ + female:exper + female:I(exper^2), data = beauty)
+summary(interaction_model)
+
+# Grab the interaction coefficient names directly from the fitted model
+# (every interaction term contains ":", the main effects do not)
+interaction_terms <- grep(":", names(coef(interaction_model)), value = TRUE)
+
+# Build a hypothesis matrix that sets each interaction coefficient to 0.
+# This bypasses car's string parser, which mis-reads "female:I(exper^2)".
+coef_names <- names(coef(interaction_model))
+H <- matrix(0, nrow = length(interaction_terms), ncol = length(coef_names),
+            dimnames = list(interaction_terms, coef_names))
+for (i in seq_along(interaction_terms)) {
+  H[i, interaction_terms[i]] <- 1
+}
+
+# Usual F test of the five interactions
+F_test_interaction <- linearHypothesis(interaction_model, H)
+
+# Heteroskedasticity-robust version
+F_test_interaction_robust <- linearHypothesis(interaction_model, H,
+                                               vcov = vcovHC(interaction_model, type = "HC1"))
+F_test_interaction
+F_test_interaction_robust
+```
+
+
+iii) In the full model with interactions, determine whether those involving the looks variable are jointly significant. Use both the usual F test and a heteroskedasticity-robust version. Are their coefficients practically small?
+```{r}
+# Identify the interaction terms involving looks variables
+looks_interaction_terms <- grep("belavg|abvavg", interaction_terms, value = TRUE)
+looks_H <- matrix(0, nrow = length(looks_interaction_terms), ncol = length(coef_names),
+                  dimnames = list(looks_interaction_terms, coef_names))
+for (i in seq_along(looks_interaction_terms)) {
+  looks_H[i, looks_interaction_terms[i]] <- 1
+}
+looks_H
+
+# Usual F test for looks interactions
+F_test_looks_interaction <- linearHypothesis(interaction_model, looks_H) 
+F_test_looks_interaction
+```
+Noo... jesus i don't remember this at all right now. 
