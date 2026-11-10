@@ -1,0 +1,73 @@
+---
+title: "Chapter 10 Problems"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(wooldridge)
+library(car)
+```
+
+1. Agree or disagree? And explain
+
+i) No we cannot assume this because there can be lagged effects whch are common. 
+
+ii) Yes. 
+
+iii) No, a trending variable can. It is how we "detrend" and control for trends in the regression. 
+
+iv) Disagree. They need to be accounted for in how numbers are collected. Also, numbers can trend in broader ways than just year to year. 
+
+For example, weather patterns can trend over time in ways that are larger than a year and have an effect, such as the Ice Ages!
+
+2. int_t correlates with u_t-1 because, if v_t is totally uncorrelated with int_t and u_t thenfudnamentally error in a prior period will be incorporated
+into the model via int_t which means that int_t correlates with u_t-1. 
+
+This violates assumption TS.3 
+
+3. Skip. Though some notes to brush up on: LRP = long run propensity. 
+
+4. 10.22
+
+```{r}
+
+data("barium")
+model_bar <- lm(log(chnimp) ~ log(chempi) + log(gas) + log(rtwex) + befile6 + affile6 + afdec6, data = barium)
+# head(barium)
+summary(model_bar)
+
+# F-test for the joint significance of the event indicators
+linearHypothesis(model_bar, c("befile6 = 0", "affile6 = 0", "afdec6 = 0"))
+
+```
+
+No the event indicators are not jointly significant and fail the F-test. 
+
+5. Specify model for housing starts that accounts for possible trends and seasonality in variables
+
+
+hstarts, int rates, real capita / income. 
+
+$$hstarts ~ int_{t} + rci_{t} + t + quarter$$
+
+6. Reducing multicollinearity
+
+i) Plug in 
+
+ii) Explain regression you would run to estimate yh
+
+Run OLS on i?
+
+iii) Two restrictions are imposed. 
+
+Test with an F-test. 
+
+
+7. Changes should be positive 
+
+ii) Increasing? 
+
+8. Skip. Sequential / strong exogeneity eh? 
+
+
+

@@ -1,0 +1,10 @@
+---
+title: "Chapter 10 Computer Exercises"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(wooldridge)
+library(car)
+```
+

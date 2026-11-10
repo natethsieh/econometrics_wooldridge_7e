@@ -1,0 +1,621 @@
+---
+title: "Chapter 9 Computer Exercises"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(wooldridge)
+library(car)
+library(lmtest)
+library(sandwich)
+```
+
+
+C1. Apply RESET to C5 in Chapter 7. 
+
+$$log(salary) = \beta_0 + \beta_1 *log(sales) + \beta_2 * roe + \beta_3 * rosneg + u$$
+
+```{r}
+data(ceosal1)
+ceosal1$rosneg <- ifelse(ceosal1$ros < 0, 1, 0)
+model <- lm(log(salary) ~ log(sales) + roe + rosneg, data=ceosal1)
+resettest(model, power=2:3, type="fitted")
+```
+
+
+C2. WAGE2
+
+i) Use KWW as a proxy for ability in place of IQ. What is estimated return to education in this case?
+
+```{r}
+data(wage2)
+model_kww <- lm(wage ~ educ + exper + I(exper^2) + KWW, data=wage2)
+summary(model_kww)
+```
+additional year -> additional 60 dollars in monthly earnings 
+
+
+ii) Now use IQ and KWW together as proxy variables. What happens to estimated return to educ 
+
+```{r}
+model_iq_kww <- lm(wage ~ educ + exper + I(exper^2) + KWW + IQ, data=wage2)
+summary(model_iq_kww)
+```
+
+Still positive but lower 
+
+iii) Are IQ and KWWW individually significnt? Jointly?
+
+Individuall both are, yes. 
+
+```{r}
+linearHypothesis(model_iq_kww, c("KWW = 0", "IQ = 0"))
+```
+
+Jointly, yes
+
+
+C3. JTRAIN 
+
+i) $log(scrap) = \beta_0 + \beta_1 * grant + u$
+
+Can you think why unobserved in u might be corelated with grant?
+
+Number of professional managers or something might correlate with firms that are willing to  apply for a grant, which would go into the unobserved term here. 
+
+ii) Estimate the model and test whether grant is significant.
+
+```{r}
+data(jtrain)
+model_jtrain <- lm(log(scrap) ~ grant, data=jtrain)
+summary(model_jtrain)
+```
+
+Not significant 
+
+iii) Now add log(scrap_1)
+
+```{r}
+model_jtrain2 <- lm(log(scrap) ~ grant + lscrap_1, data=jtrain)
+summary(model_jtrain2)
+```
+
+Effect of grant becomes negative though still not stat sig. 
+
+iv) Test ull on lscrap_1 
+
+It is significant.
+
+```{r}
+linearHypothesis(model_jtrain2, "lscrap_1 = 0")
+```
+
+v) Repeat iii) and iv) using heteroskedasticity robust standard errors
+
+```{r}
+library(sandwich)
+library(lmtest)
+coeftest(model_jtrain2, vcov=vcovHC(model_jtrain2, type="HC1"))
+linearHypothesis(model_jtrain2, "lscrap_1 = 0", vcov=vcovHC(model_jtrain2, type="HC1"))
+```
+
+C4. INFMRT
+
+i) Reestimate 9.43 but include dummy for DC called DC. Interpret coeff and zie and sig
+
+```{r}
+data(infmrt)
+model_infmrt <- lm(infmort ~ DC + pcinc + log(physic) + log(popul),data=infmrt) # replace other_variables with the actual variables from 9.43
+summary(model_infmrt)
+```
+Small effect but significant
+
+ii) Compare estimates and SE with 9.44. 
+
+Standard errors all went down. The inclusion of the DC dummy variable likely captured some of the variation previously attributed to other variables, leading to more precise estimates.
+
+C5. RDCHEM
+
+$$rdintens = \beta_0 + \beta_1 * sales + \beta_2 * sales **2 + \beta_3 profmarg + u$$
+
+```{r}
+data(rdchem)
+rdchem$sales_2 <- rdchem$sales / 1000
+rdchem$sales_2_sq <- rdchem$sales_2^2
+
+model_rdchem <- lm(rdintens ~ sales_2 + sales_2_sq + profmarg, data=rdchem)
+summary(model_rdchem)
+```
+
+i) Compare after removing firm with $40b in sales
+
+```{r}
+rdchem_no_40b <- subset(rdchem, sales < 39000)
+rdchem_no_40b$sales_2 <- rdchem_no_40b$sales / 1000
+rdchem_no_40b$sales_2_sq <- rdchem_no_40b$sales_2^2
+model_rdchem_no_40b <- lm(rdintens ~ sales_2 + sales_2_sq + profmarg, data=rdchem_no_40b)
+summary(model_rdchem_no_40b)
+```
+
+R squared gets slightly better but doesn't change dramatically. Estimates dont change much either.
+
+ii) Estimate the same equation by LAD, again w/ and w/o largest firm. 
+
+```{r}
+library(quantreg)
+model_rdchem_lad <- rq(rdintens ~ sales_2 + sales_2_sq + profmarg, data=rdchem, tau=0.5)
+summary(model_rdchem_lad)
+
+model_rdchem_no_40b_lad <- rq(rdintens ~ sales_2 + sales_2_sq + profmarg, data=rdchem_no_40b, tau=0.5)
+summary(model_rdchem_no_40b_lad)
+
+# pseudo R-squared (R1) for LAD: 1 - (sum of weighted abs deviations) / (same from intercept-only model)
+null_rdchem_no_40b_lad <- rq(rdintens ~ 1, data=rdchem_no_40b, tau=0.5)
+r1_rdchem_no_40b_lad <- 1 - model_rdchem_no_40b_lad$rho / null_rdchem_no_40b_lad$rho
+r1_rdchem_no_40b_lad
+```
+
+iii) Not really?
+
+C6. Redo 4.10drop schools where teacher benefits are < 1% of salary
+i) How many observations are lost?
+
+```{r}
+data(meap93)
+nrow(meap93)
+
+school_filtered <- subset(meap93, bensal >= 0.01)
+nrow(school_filtered)
+```
+4 schools filtered
+
+ii) Does it effect?
+
+```{r}
+model_meap93 <- lm(lsalary ~ bensal, data=meap93)
+summary(model_meap93)
+
+model_meap93_filtered <- lm(lsalary ~ bensal, data=school_filtered)
+summary(model_meap93_filtered)
+```
+Yes, some effect, though it makes the bensal coefficient slightly smaller and less statistically significant.
+
+C7. LOANAPP
+
+i) How many obs obrat >40
+
+```{r}
+data(loanapp)
+nrow(subset(loanapp, obrat > 40))
+```
+
+ii) Reesitimate C8 Chap 7 excluding obrat > 40 
+
+```{r}
+loanapp_filtered <- subset(loanapp, obrat <= 40)
+# Replace the following with the actual model from C8 Chap 7
+model_loanapp_filtered <- lm(approve ~ white, data=loanapp_filtered)
+summary(model_loanapp_filtered)
+
+model_loanapp <- lm(approve ~ white, data=loanapp)
+summary(model_loanapp)
+```
+
+iii) Not terribly sensitive
+
+C8. TWOYEAR
+i) Sample mean and std of stotal
+
+```{r}
+data(twoyear)
+mean(twoyear$stotal, na.rm=TRUE)
+sd(twoyear$stotal, na.rm=TRUE)
+```
+
+ii) Regress jc and univ on stotal
+
+```{r}
+model_jc <- lm(stotal ~ jc + univ, data=twoyear)
+summary(model_jc)
+```
+
+Yes both are statistically related
+
+iii) Add stotal to 4.17 and test 
+```{r}
+model_stotal_417 <- lm(lwage ~ jc + univ + exper + stotal, data=twoyear)
+summary(model_stotal_417)
+
+# H0: beta_jc = beta_univ (same return to a year at jc vs univ)
+linearHypothesis(model_stotal_417, "jc = univ")
+```
+Not stat sig that these are different 
+
+iv) Add stotal^2 to equation
+
+```{r}
+model_stotal2_417 <- lm(lwage ~ jc + univ + exper + stotal + I(stotal^2), data=twoyear)
+summary(model_stotal2_417)
+```
+
+I mean it's not stat sig or practically significant.
+
+v) Add interaction terms stotal*jc and stotal*univ to iii, are they joint stat sig?
+
+```{r}
+model_stotal_interact_417 <- lm(lwage ~ jc + univ + exper + stotal + jc:stotal + univ:stotal, data=twoyear)
+summary(model_stotal_interact_417)
+
+# H0: jc:stotal = univ:stotal = 0 (interaction terms are jointly zero)
+# use jc:stotal / univ:stotal to match the coefficient names R assigns in the model matrix
+linearHypothesis(model_stotal_interact_417, c("jc:stotal = 0", "univ:stotal = 0"))
+```
+Not jointly significant 
+
+vi) What is your final model?
+
+```{r}
+model_final <- lm(lwage ~ jc + univ + exper + stotal, data=twoyear)
+summary(model_final)
+```
+
+Original!!
+
+C9. Compare OLS and LADs on 401k eligibility
+
+$$nettfa = \beta_0 + \beta_1 * inc + \beta_2 * inc^2 + \beta_3 * age + \beta_4 * age^2 + \beta_5 * male + \beta_6 * e401k + u $$
+
+i) Use data in 401ksubs and estimate using OLS
+
+```{r}
+data("k401ksubs")
+model_401k_ols <- lm(nettfa ~ inc + I(inc^2) + age + I(age^2) + male + e401k, data=k401ksubs)
+summary(model_401k_ols)
+```
+
+Stat sig and practically sig
+
+ii) Use OLS residuals to test for heteroskedasticity with Breusch Pagan. Is u independent of explanatory variables?
+
+```{r}
+library(lmtest)
+bptest(model_401k_ols)
+```
+
+Clearly heteroskedastic. No it is not independent (u)
+
+
+iii) Estimate by LAD and report same form. Interpret estimate of B6
+
+```{r}
+model_401k_lad <- rq(nettfa ~ inc + I(inc^2) + age + I(age^2) + male + e401k, data=k401ksubs, tau=0.5)
+summary(model_401k_lad)
+```
+
+Significant but not practically as significant
+
+
+iv) Reconcile i and iii 
+
+eh?
+
+C10. JTRAIN2 and JTRAIN3
+
+i) In jtrain2, what % received job training? what about jtrain3? why diff?
+
+```{r}
+data("jtrain2")
+data("jtrain3")
+
+mean(jtrain2$train == 1, na.rm=TRUE)
+mean(jtrain3$train == 1, na.rm=TRUE)
+```
+
+Self selection likely explains the difference in training rates between jtrain2 and jtrain3.
+
+ii) regress
+
+```{r}
+model_jtrain2 <-lm(train ~ re78, data=jtrain2)
+summary(model_jtrain2)
+```
+
+Estimated effect is low but stat sig. 
+
+iii) add controls
+
+```{r}
+model_jtrain2_controls <- lm(train ~ re78 + re74 + re75 + educ + age + black + hisp, data=jtrain2)
+summary(model_jtrain2_controls)
+```
+Nope. Nothing else is stat sig. 
+
+iv) Do same with jtrain3
+```{r}
+model_jtrain3 <- lm(train ~ re78, data=jtrain3)
+summary(model_jtrain3)
+```
+
+```
+model_jtrain3_controls <- lm(train ~ re78 + re74 + re75 + educ + age + black + hisp, data=jtrain3)
+summary(model_jtrain3_controls)
+```
+
+Everything much more significant, but it also all might correlate with the error terms (hence potential endogeneity issues) as there is a self selection bias. 
+
+v) Define avgre = (re74 + re75) / . Find sample avg, sd, min and max in two datasets. Are they representatives of pops in 1978
+
+```{r}
+jtrain2$avgre <- (jtrain2$re74 + jtrain2$re75) / 2
+jtrain3$avgre <- (jtrain3$re74 + jtrain3$re75) / 2
+
+summary(jtrain2$avgre)
+summary(jtrain3$avgre)
+
+sd(jtrain2$avgre, na.rm=TRUE)
+sd(jtrain3$avgre, na.rm=TRUE)
+min(jtrain2$avgre, na.rm=TRUE)
+min(jtrain3$avgre, na.rm=TRUE)
+max(jtrain2$avgre, na.rm=TRUE)
+max(jtrain3$avgre, na.rm=TRUE)
+
+
+```
+
+Not sure what the 1978 q about
+
+vi) 96% of men avgre < 10K. subset to these and run regression 
+
+```{r}
+jtrain2_subset <- subset(jtrain2, avgre < 10)
+model_jtrain2_subset <- lm(train ~ re78, data=jtrain2_subset)
+summary(model_jtrain2_subset)
+
+jtrain3_subset <- subset(jtrain3, avgre < 10)
+model_jtrain3_subset <- lm(train ~ re78, data=jtrain3_subset)
+summary(model_jtrain3_subset)
+```
+
+jtrain3 now has inverted relationship between training and earnings.
+
+vii) Why?
+
+viii) Yes. Important. 
+
+C11. MURDER
+
+i) Run regression
+
+```{r}
+data("murder")
+model_murder <- lm(mrdrte ~ exec + unem, data=murder)
+summary(model_murder)
+
+# heteroskedasticity-robust (HC1) standard errors
+coeftest(model_murder, vcov = vcovHC(model_murder, type = "HC1"))
+```
+
+Mildly so. If unemployment is lower, the murder rate tends to be lower as well.
+
+ii) How many executions in 1993
+
+```{r}
+murder_1993 <- subset(murder, year == 93)
+
+murder[order(murder_1993$exec), ]
+# sum(murder_1993$exec)
+```
+
+texas had 34 of 80 executions in 1993.
+
+iii) Add lagged murder rate
+
+```{r}
+model_murder_lag <- lm(mrdrte ~ exec + unem + cmrdrte, data=murder)
+summary(model_murder_lag)
+```
+
+Increases in statistical significance but not enough. 
+
+Notes not great, i t hink cmrdrte is change in murderrate which is different to lagged but given these are 87, 90, and 93, not sure what lagged murder rate is here. 
+
+iv) Is texas an outlier
+
+YEAH lmao. Almsot half of all executions. 
+
+C12. ELEM94_95
+
+i) Regress lavgsal on bs, 
+
+```{r}
+data(elem94_95)
+model_elem94_95 <- lm(lavgsal ~ bs + lenrol + lstaff + lunch, data = elem94_95)
+summary(model_elem94_95)
+
+# heteroskedasticity-robust (HC1) standard errors
+coeftest(model_elem94_95, vcov = vcovHC(model_elem94_95, type = "HC1"))
+```
+
+Stat sig at the 10% level. 
+
+ii) Drop four obs with bs > .5 What aboutnow?
+
+```{r}
+elem94_95_subset <- subset(elem94_95, bs <= 0.5)
+model_elem94_95_subset <- lm(lavgsal ~ bs + lenrol + lstaff + lunch, data = elem94_95_subset)
+summary(model_elem94_95_subset)
+
+# heteroskedasticity-robust (HC1) standard errors
+coeftest(model_elem94_95_subset, vcov = vcovHC(model_elem94_95_subset, type = "HC1"))
+```
+
+Stat signess gets worse actually. 
+
+iii) Verify bs >0.5 are 68, 1, 127, 1, 508, and 1,670
+
+```{r}
+elem_94_95_subset <- subset(elem94_95, bs > 0.5)
+
+elem_94_95_subset
+```
+
+Yes, verified. 
+
+```{r}
+elem94_95_dummies <- elem94_95
+idx <- which(elem94_95_dummies$bs > 0.5)
+for (i in seq_along(idx)) {
+  elem94_95_dummies[[paste0("d", i)]] <- as.integer(seq_len(nrow(elem94_95_dummies)) == idx[i])
+}
+model_elem94_95_dummies <- lm(lavgsal ~ bs + lenrol + lstaff + lunch + d1 + d2 + d3 + d4, data = elem94_95_dummies)
+summary(model_elem94_95_dummies)
+
+# H0: all 4 dummies are jointly zero (are these 4 points significant outliers?)
+linearHypothesis(model_elem94_95_dummies, c("d1 = 0", "d2 = 0", "d3 = 0", "d4 = 0"))
+```
+
+D3 is stat sig at 5% level. 
+
+iv) drop d3 and see effect on OLS estimates
+
+```{r}
+d3_row <- which(elem94_95_dummies$d3 == 1)
+elem94_95_no_d3 <- elem94_95[-d3_row, ]
+model_elem94_95_no_d3 <- lm(lavgsal ~ bs + lenrol + lstaff + lunch, data = elem94_95_no_d3)
+summary(model_elem94_95_no_d3)
+```
+
+Dropping this one observation (the near-100% bs district with the unusually low salary) roughly halves the bs coefficient (-0.516 -> -0.200) and drops it from highly significant to only marginally significant (p=0.096). Most of bs's apparent effect in the full-sample regression was being driven by this single outlier.
+
+Wow it sSIGNIFICANTLY effects the estimated coefficient of bs.
+
+v) What do you concude? Even w/  a large sample size?
+
+Extremely sensitive to a single observation 
+
+vi) Verify that the LAD estimator is not sensitive to incluusion of observation identified as d3
+
+```{r}
+model_elem94_95_lad <- rq(lavgsal ~ bs + lenrol + lstaff + lunch, data = elem94_95, tau=0.5)
+summary(model_elem94_95_lad)
+
+model_elem94_95_no_d3_lad <- rq(lavgsal ~ bs + lenrol + lstaff + lunch, data = elem94_95_no_d3, tau=0.5)
+summary(model_elem94_95_no_d3_lad)
+```
+
+Confirmed. bs barely moves with LAD (-0.109 full sample vs -0.097 excluding d3), unlike OLS where the coefficient swung from -0.516 to -0.200. LAD minimizes absolute deviations rather than squared deviations, so it is far less influenced by a single extreme observation.
+
+C13. CEOSAL2
+
+i) Estimate model 
+
+$$lsalary = \beta_0 + \beta_1*lsales + \beta_2*lmktval + \beta_3*ceoten + \beta_4*ceoten^2 + u$$
+```{r}
+model_ceosal2 <- lm(lsalary ~ lsales + lmktval + ceoten + I(ceoten^2), data = ceosal2)
+summary(model_ceosal2)
+```
+
+ii) Obtain studentized residuals
+
+```{r}
+stri <- rstudent(model_ceosal2)
+sum(abs(stri) > 1.96)
+
+```
+
+9 of 177 observations (about 5.1%) have studentized residuals exceeding 1.96 in absolute value.
+
+That's just about exactly what you'd expect if residuals are independent draws from a standard normal distribution. 
+
+iii) Restimate using only stri <= 1.96. How do coefficients compare
+
+```{r}
+
+ceosal2_no_outliers <- ceosal2[abs(stri) <= 1.96, ]
+model_ceosal2_no_outliers <- lm(lsalary ~ lsales + lmktval + ceoten + I(ceoten^2), data = ceosal2_no_outliers)
+summary(model_ceosal2_no_outliers)
+```
+
+Fit is better, sort of of course. 
+
+v) Eval statement: "dropping outliers based on extreme values of studentized residuals makes OLS estimates closer to the LAD estimates on the full sample"
+
+Dropping outliers makes OLS estimates closer to the LAD estimates. This is because extreme observations have a large influence on OLS estimates due to the squaring of residuals, whereas LAD estimates are less sensitive to such outliers. By removing observations with extreme studentized residuals, the OLS estimates become more robust and align more closely with the LAD estimates.
+
+
+C15. ECONMATH
+
+Pop model: $score = \beta_0 + \beta_1 * act + u$
+
+i) How may students is the ACT score missing for? What's the fraction of the sample? Define a new variable, actmiss which is 1 if act is missing and 0 if otherwise
+
+```{r}
+econmath$actmiss <- ifelse(is.na(econmath$act), 1, 0)
+sum(econmath$actmiss)
+nrow(econmath)
+
+42 / 856
+```
+
+ii) Create act0 which is act SCORE when act is reported, 0 if missing. avg act0 and compare to avg of act 
+
+```{r}
+econmath$act0 <- ifelse(is.na(econmath$act), 0, econmath$act)
+mean(econmath$act0)
+mean(econmath$act, na.rm = TRUE)
+```
+
+Sligthly lower. 
+
+iii) Regress score on act using only the complete cases. Obtain slope coefficients and heteroskedasticity robust standard errors 
+
+```{r}
+library(sandwich)
+library(lmtest)
+model_econmath_act <- lm(score ~ act, data = econmath, subset = !is.na(act))
+
+summary(model_econmath_act)
+coeftest(model_econmath_act, vcov = vcovHC(model_econmath_act, type = "HC1"))
+```
+
+iv) Run regression score on act0 using all cases 
+
+```{r}
+model_econmath_act0 <- lm(score ~ act0, data = econmath)
+summary(model_econmath_act0)
+coeftest(model_econmath_act0, vcov = vcovHC(model_econmath_act0, type = "HC1"))
+```
+
+Now relationship is much lower but still significant. 
+
+v) Now use all cases and run regression, score on act0 and actmiss
+
+```{r}
+model_econmath_act0_actmiss <- lm(score ~ act0 + actmiss, data = econmath)
+summary(model_econmath_act0_actmiss)
+coeftest(model_econmath_act0_actmiss, vcov = vcovHC(model_econmath_act0_actmiss, type = "HC1"))
+```
+
+act0 is roughly the same as from part iii (sloep coeff). 
+
+vi) No it doesn't really 
+
+
+vii) Add colgpa into iii) and v) does this change
+
+```{r}
+model_econmath_act_colgpa <- lm(score ~ act + colgpa, data = econmath, subset = !is.na(act))
+    
+summary(model_econmath_act_colgpa)
+coeftest(model_econmath_act_colgpa, vcov = vcovHC(model_econmath_act_colgpa, type = "HC1"))
+```
+
+```{r}
+model_econmath_act0_colgpa <- lm(score ~ act0 + colgpa, data = econmath)
+summary(model_econmath_act0_colgpa)
+coeftest(model_econmath_act0_colgpa, vcov = vcovHC(model_econmath_act0_colgpa, type = "HC1"))
+```
+
+Not any more stat sig really
+
+

@@ -1,0 +1,103 @@
+---
+title: "Chapter 9 Problems"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(wooldridge)
+library(car)
+```
+
+1. $log(salary) = \beta_0 + \beta_1 *log(sales) + \beta_2 * log(mktval) + \beta_3 * profmarg + \beta_4 * ceoten + \beta_5 * comten + u$
+
+Add ceoten^2 and comten^2. Is there evidence of functional form misspecification?
+
+```{r}
+data(ceosal2)
+model <- lm(log(salary) ~ log(sales) + log(mktval) + profmarg + ceoten + comten, data=ceosal2)
+model_2 <- lm(log(salary) ~ log(sales) + log(mktval) + profmarg + ceoten + comten + I(ceoten^2) + I(comten^2), data=ceosal2)
+summary(model)
+summary(model_2)
+
+anova(model, model_2)
+```
+
+This rejects at the 10% level which means there is some mild evidence of functional form misspecification.
+
+
+2. Vote for Candidate A. 88 is proxy for quality. 
+i) Significance of voteA88?
+```{r}
+.067 / 0.53
+```
+
+Does not reject null at 10% level so voteA88 is stat sig. It is also not very practically significant, with a small effect size.
+
+ii) Does adding voteA88 add much effect? 
+
+```{r}
+data(vote1)
+head(vote1)
+model_base <- lm(voteA ~ prtystrA + democA + log(expendA) + log(expendB), data=vote1)
+```
+
+Datasets are no bueno between vote1 and vote2. Confused structures
+
+3. Let math10
+
+$$math10 = \beta_0 + \beta_1 * log(expend) + \beta_2 * log(enroll) + \beta_3 * poverty + u$$
+
+i) This is a sensible proxy variable for poverty because students that are in poverty will need help eating three meals a day. Students in well-capitalized institutions from wealthy areas will not need any federal subsidies and their parents and family will be able to afford food all on their own. 
+
+ii) The effect of expenditures on math is lower in column 2 because of the addition of lunchprg which separates out some of the error and effect. 
+
+```{r}
+7.75 / 3.04
+``` 
+
+Yes that's stat sig at the 5% level. 
+
+iii) Yes it seems to be somewhat stat sig and coefficient is negative, so pass rates will trend down with size. 
+
+```{r}
+1.26 / .58
+```
+
+iv) Very stat sig and negatively correlated. So that as percent of students on free lunch goes up, pass rates go down. 
+
+```{r}
+.324 / 0.036
+```
+
+v) Model with lnchprg explains significantly more varaince. 
+
+
+4. $tvhours = \beta_0 + \beta_1 * age + \beta_2 * age**2 + \beta_3 * motheduc + \beta_4 * fatheduc + \beta_5 * sibs + u$
+
+i)  What do CEV assumptions require in this application? 
+
+Requires that the error is uncorrelated with tvhours. 
+
+ii) Do you think this holds?
+
+Probably not, because people who watch a lot of tv probably under-report. People who don't watch TV probably overreport. This would lead to a correlation between the error term and tvhours, violating the CEV assumption.
+
+
+5. 4.4 we est model relating campus crime to student enrollment. 
+
+Yes this definitely could be because colleges with the most crime will be the least likely to report crime.  This would lead to an underestimation of the true relationship between campus crime and student enrollment.
+
+
+6. 9.17 we show... 
+
+Proof 
+
+7. Proof 
+
+8. More proofs
+
+9. Morfe proofs not going to do. 
+
+
+
+
