@@ -1,0 +1,448 @@
+---
+title: "Chapter 10 Computer Exercises"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(wooldridge)
+library(car)
+```
+
+C1. INTDEF
+
+```{r}
+data("intdef")
+
+
+intdef$y79 <- as.numeric(intdef$year > 1979)
+
+model_intdef_79 <- lm(i3 ~ inf + def + y79, data = intdef)
+summary(model_intdef_79)
+
+```
+
+Yes, y79 is stat sig to 5% level and practically significant. 
+
+C2. BARIUM 
+
+i) Add linear time trend
+```{r}
+data("barium")
+head(barium)
+
+model_bar <- lm(lchnimp ~ lchempi + lgas + lrtwex + befile12 + affile6 + afdec6 + t, data = barium)
+summary(model_bar)
+```
+
+No other variables are sigificant other than the linear time trend 
+
+ii) Test for joint significance of all others except time trend. 
+
+```{r}
+linearHypothesis(model_bar, c("lchempi = 0", "lgas = 0", "lrtwex = 0", "befile12 = 0", "affile6 = 0", "afdec6 = 0"))
+```
+
+They are jointly insignificant.
+
+iii)  Add monthly dummy variables and test for seasonality.
+
+```{r}
+head(barium)
+model_bar_month <- lm(lchnimp ~ lchempi + lgas + lrtwex + befile12 + affile6 + afdec6 + t + feb + mar + apr + may + jun + jul + aug + sep + oct + nov + dec, data = barium)
+summary(model_bar_month)
+```
+
+Increases standard errors on a couple of the coefficients.  But none of these are stat sig anyways. 
+
+
+C3. Add log prgnp to 10.38 
+
+```{r}
+data('prminwge')
+head(prminwge)
+model_prminwge <- lm(lprepop ~ mincov + usgnp + lprgnp, data = prminwge)
+summary(model_prminwge)
+```
+
+Stat sig to 1% level. Practically significant given log v log. Makes moincov effect larger and more significant (though more negative)
+
+C4. Use fertil3 to verify standard error in 10.19 is about 0.030 
+
+```{r}
+data("fertil3")
+head(fertil3)
+
+model_fertil3 <- lm(gfr ~ pe + pe_1 + pe_2 + ww2 + pill, data = fertil3)
+summary(model_fertil3)
+
+# LRP and its SE via the delta method (sum of pe, pe_1, pe_2 coefficients)
+deltaMethod(model_fertil3, "pe + pe_1 + pe_2")
+```
+
+C5. EZANDERS 
+
+i) regress on linear time trend and 11 monthly dummies 
+
+```{r}
+data("ezanders")
+head(ezanders)
+
+ezanders$t <- seq_len(nrow(ezanders))
+
+model_ezanders <- lm(luclms ~ t + feb + mar + apr + may + jun + jul + aug + sep + oct + nov + dec, data = ezanders)
+summary(model_ezanders)
+```
+
+Over period, unemployment claims was down (t = -.014). 
+
+Yes, some evidence for seasonality in unemployment claims, as indicated by the significance of some monthly dummy variables.
+
+ii) Add ez 
+
+```{r}
+model_ezanders_ez <- lm(luclms ~ t + feb + mar + apr + may + jun + jul + aug + sep + oct + nov + dec + ez, data = ezanders)
+summary(model_ezanders_ez)
+```
+
+Yes it seems to significantly decrease unemployment claims by about 40%. 
+
+iii) What assumptions do you need to make to attribute.. 
+
+RCT? 
+
+
+C6. FERTIL3 
+
+i) regress and save resids
+
+```{r}
+data(fertil3)
+head(fertil3)
+model_fertil3 <- lm(gfr ~ t + tsq, data = fertil3)
+fertil3$resids <- residuals(model_fertil3)
+```
+
+ii) Regress this on vars in 10.35 ad t and tsq 
+
+```{r}
+model_fertil3_resids <- lm(resids ~ pe + ww2 + pill + t + tsq, data = fertil3)
+summary(model_fertil3_resids)
+```
+Rsquared is worse. This suggests that the residuals from the initial regression on t and tsq do not explain much of the variation in gfr once we control for pe, ww2, pill, t, and tsq.
+
+iii) Reestimate 10.35 with t^3 
+
+```{r}
+model_fertil3_t3 <- lm(gfr ~ pe + pe_1 + pe_2 + ww2 + pill + t + tsq + I(t^3), data = fertil3)
+summary(model_fertil3_t3)
+```
+
+Yes and Rsquared significant increases. 
+
+C7. CONSUMP 
+
+i) estimate simple reg model 
+
+```{r}
+data("consump")
+head(consump)
+model_consump <- lm(lc ~ ly, data = consump)
+summary(model_consump)
+```
+
+Very stat sig and practically sig. 
+
+ii) Add a lag in growth in real per capita disposable income. 
+
+```{r}
+head(consump)
+model_consump_lag <- lm(lc ~ ly + gy_1, data = consump)
+summary(model_consump_lag)
+```
+
+Not very stat sig. 
+
+iii) Add real int rate 
+
+```{r}
+model_consump_int <- lm(lc ~ ly + r3, data = consump)
+summary(model_consump_int)
+```
+
+Not really. 
+
+C8. FERTIL3 
+
+i) add pe
+
+
+```{r}
+head(fertil3)
+model_fertil3_pes <- lm(gfr ~ pe + pe_1 + pe_2 + pe_3 + pe_4 + ww2 + pill, data = fertil3)
+summary(model_fertil3_pes)
+
+linearHypothesis(model_fertil3_pes, c("pe = 0", "pe_1 = 0", "pe_2 = 0", "pe_3 = 0", "pe_4 = 0"))
+```
+
+Jointly significant to 10% level. 
+
+ii) Find estimated LRP and SE in i). 
+
+```{r}
+LRP <- coef(model_fertil3_pes)[grep("^pe(_[0-9]+)?$", names(coef(model_fertil3_pes)))]
+sum(LRP)
+
+SE_LRP <- sqrt(sum(vcov(model_fertil3_pes)[grep("^pe(_[0-9]+)?$", names(coef(model_fertil3_pes))),
+                        grep("^pe(_[0-9]+)?$", names(coef(model_fertil3_pes)))]))
+
+SE_LRP
+```
+
+iii) Estimate polynomial distributed lag model. 
+
+Skip 
+
+C9. VOLAT 
+
+i) would guess B1 is positive and B2 is negative. 
+
+ii) Estimate the eqn 
+
+```{r}
+data("volat")
+head(volat)
+model_volat <- lm(rsp500 ~ pcip + i3, data = volat)
+summary(model_volat)
+```
+
+Guess was right. 
+
+iii) i3 is stat sig but only at 5% level 
+
+iv) No it doesn't imply it is predictable. 
+
+C10. INTDEF
+
+i) Correlate inf and def 
+
+```{r}
+data("intdef")
+head(intdef)
+cor(intdef$inf, intdef$def)
+```
+
+10% correlation
+
+ii) Add lagas 
+
+```{r}
+model_intdef_lag <- lm(def ~ inf + inf_1 + def_1, data = intdef)
+summary(model_intdef_lag)
+```
+
+iii) Compare LRP for inf. Are they diff?
+
+```{r}
+LRP_inf <- coef(model_intdef_lag)[grep("^inf(_[0-9]+)?$", names(coef(model_intdef_lag)))]
+sum(LRP_inf)
+```
+
+Not terribly different. This is slightly higher. 
+
+iv) Test joint significance of inf and its lag.
+
+```{r}
+linearHypothesis(model_intdef_lag, c("inf = 0", "inf_1 = 0"))
+```
+
+Yes jointly stat sig at < 0.1% level 
+
+C11. TRAFFIC2
+
+i) Qualitative
+
+```{r}
+data("traffic2")
+head(traffic2)
+
+month_cols <- c("feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+month_labels <- c("Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+first_date <- function(var_name) {
+    idx <- which(traffic2[[var_name]] == 1)[1]
+    row <- traffic2[idx, , drop = FALSE]
+    month_name <- if (any(row[1, month_cols] == 1)) month_labels[which(row[1, month_cols] == 1)[1]] else "Jan"
+    data.frame(law = var_name, year = row$year, month = month_name, row = idx)
+}
+
+rbind(first_date("spdlaw"), first_date("beltlaw"))
+
+```
+
+Speed limit law first equals 1 in May 1987; seat belt law first equals 1 in January 1986.
+
+
+ii) Regress log(totacc) on linear and 11 monthly. 
+
+```{r}
+data("traffic2")
+head(traffic2)
+
+model_traffic2 <- lm(ltotacc ~ year + feb + mar + apr + may + jun + jul + aug + sep + oct + nov + dec, data = traffic2)
+summary(model_traffic2)
+```
+
+Time trend is certainly significant. 
+
+Could say theres seasonality, though half the months (though lumpy) are stat sig.
+
+iii) Add wkends 
+
+```{r}
+model_traffic2_wkends <- lm(ltotacc ~ year + feb + mar + apr + may + jun + jul + aug + sep + oct + nov + dec + wkends + unem + spdlaw + beltlaw, data = traffic2)
+summary(model_traffic2_wkends)
+```
+
+Unem is very stat sig and it is sligthly negative. 
+
+I guess that makes sense because higher unemployent maybe means less miles are being driven in total. Didn't realize it was THAT significant though. 
+
+iv) Both are significant. Spdlaw has a neg effect which makes sense to me that stricter speed limits would reduce total accidents. 
+
+I wouldn't have guessed that the belt law owuld have increased, though maybe people drive more erratically and riskily if they are required to wear a belt due to a false sense of security. 
+
+v) prcfat
+
+```{r}
+mean(traffic2$prcfat)
+```
+That seems wildly high... 90% of accidents involving a fatal injury is pretttty high. 
+
+vi) Add prcfat into iii
+
+```{r}
+model_traffic2_wkends_prcfat <- lm(ltotacc ~ year + feb + mar + apr + may + jun + jul + aug + sep + oct + nov + dec + wkends + unem + spdlaw + beltlaw + prcfat, data = traffic2)
+summary(model_traffic2_wkends_prcfat)
+```
+
+Magnitude of spdlaw and beltlaw became bigger. 
+
+** Why is this the case? 
+
+C12. PHILIPS 
+
+i) Estimate 10.2 in PHILLIPS
+
+```{r}
+data("phillips")
+head(phillips)
+
+model_phillips <- lm(inf ~ unem, data = phillips)
+summary(model_phillips)
+nrow(phillips)
+```
+
+ii) Not sure what this means really whatsoever. 
+
+iii) Run regression using 07 through 17. 
+
+```{r}
+phillips_07_17 <- subset(phillips, year >= 2007 & year <= 2017)
+model_phillips_07_17 <- lm(inf ~ unem, data = phillips_07_17)
+summary(model_phillips_07_17)
+
+phillips$year
+```
+
+Weird. Something up with the dataset 
+
+iv) .. 
+
+C13. MINWAGE 
+
+i) Regress
+
+```{r}
+data("minwage")
+head(minwage)
+
+model_minwage <- lm(gwage232 ~ gmwage + gcpi, data = minwage)
+summary(model_minwage)
+```
+
+Yeah would expect both to have a positive effect
+
+ii) Lag 1 through 12 of gmwage to i) 
+
+```{r}
+minwage_lags <- minwage
+for (i in 1:12) {
+  minwage_lags[[paste0("gmwage_lag", i)]] <- dplyr::lag(minwage$gmwage, i)
+}
+model_minwage_lags <- lm(gwage232 ~ gmwage + gcpi + gmwage_lag1 + gmwage_lag2 + gmwage_lag3 + gmwage_lag4 + gmwage_lag5 + gmwage_lag6 + gmwage_lag7 + gmwage_lag8 + gmwage_lag9 + gmwage_lag10 + gmwage_lag11 + gmwage_lag12, data = minwage_lags)
+summary(model_minwage_lags)
+```
+
+probably not, beacuse these are to tease out some seasonality and / or how one period effects the next, but we probably really just want to detrend it. 
+
+iii) Yes gmwage has a contemporaneous effect. 
+
+iv) Yes it does have a stat sig effect in short run contemporaneously. 
+
+```{r}
+idx <- grep("^gmwage(_lag[0-9]+)?$", names(coef(model_minwage_lags)))
+b <- coef(model_minwage_lags)[idx]
+LRP <- sum(b, na.rm = TRUE)
+V <- vcov(model_minwage_lags)[idx, idx, drop = FALSE]
+SE_LRP <- sqrt(sum(V))
+t_LRP <- LRP / SE_LRP
+p_LRP <- 2 * pt(abs(t_LRP), df = df.residual(model_minwage_lags), lower.tail = FALSE)
+
+c(LRP = LRP, SE_LRP = SE_LRP, t_LRP = t_LRP, p_LRP = p_LRP)
+```
+
+
+C14. APPROVAL 
+
+i) Rnage of approve
+
+```{r}
+data("approval")
+range(approval$approve)
+mean(approval$approve)
+```
+
+ii) Estimate model
+
+```{r}
+model_approval <- lm(approve ~ lcpifood + lrgasprice + unemploy, data = approval)
+summary(model_approval)
+```
+
+iii) Interpret coefficients. 
+Approval highly... very stat sig.. very related
+
+iv) Add sep11 and iraqinvade
+
+```{r}
+head(approval)
+model_approval_sep11_iraq <- lm(approve ~ lcpifood + lrgasprice + unemploy + X11.Sep + iraqinvade, data = approval)
+summary(model_approval_sep11_iraq)
+```
+
+Sep 11 is iraq no. 
+
+v) Does adding dummy change other estimates much?
+
+Dampens them a bit bit sign and magnitude largely still there. 
+
+
+vi) Add lsp500 
+
+```{r}
+model_approval_lsp500 <- lm(approve ~ lcpifood + lrgasprice + unemploy + X11.Sep + iraqinvade + lsp500, data = approval)
+summary(model_approval_lsp500)
+```
+
+No doesn't really seem to have an effect. 
+
