@@ -19,3 +19,5 @@ Facets of random walk:
 
 Review
 - Some of the underlying / raw functionality of how E(x) and Var(x) can be applied and their mathematical properties. And relation between the two functions.
+- Brush up on derivation of Cov, Var, and Corr functions. How come you are able to operate with these? What are the underlying functions / shapes? Where can I touch up on this? 
+- What is E(x | ...) really in practice and expanded. 

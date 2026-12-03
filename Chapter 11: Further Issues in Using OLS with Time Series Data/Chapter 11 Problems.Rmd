@@ -5,7 +5,7 @@ output: html_document
 
 ```{r setup, include=FALSE}
 library(wooldridge)
-library(car)
+# library(car)
 ```
 
 1. See proofs/chapter_11_1.jpg
@@ -15,4 +15,87 @@ library(car)
 
 iii) and v) depend on the fact that there are only tgwo lags so every h > 2 means Corr(x_t, x_{t-h}) = 0 and -> asymptotically uncorrelated
 
-3) See proofs/chapter_11_3.jpg
+3. See proofs/chapter_11_3.jpg
+
+4. Not sure actually what this means.. come back to this... 
+
+5.  WAGEPRC
+
+```{r}
+data("wageprc")
+head(wageprc)
+
+model_wageprc <- lm(gprice ~ gwage + gwage_1 + gwage_2 + gwage_3 + gwage_4  + gwage_5 + gwage_6 + gwage_7 + gwage_8 + gwage_9 + gwage_10, data = wageprc)
+
+summary(model_wageprc)
+
+plot(model_wageprc)
+```
+
+at -9 its largest
+
+smallest at lag 2
+
+ii) 2, 3, 4
+
+iii) 
+```{r}
+sum(coef(model_wageprc)[c("gwage", paste0("gwage_", 1:10))])
+```
+
+iv) ?
+
+v) Just need to add 6 more lags because not in the dataset. 
+
+6. INTQRT
+
+i) INTQRT
+
+```{r}
+data("intqrt")
+head(intqrt)
+
+model_intqrt <- lm(hy6 ~  hy3_1, data = intqrt)
+summary(model_intqrt)
+
+t_stat <- (coef(model_intqrt)["hy3_1"] - 1) /
+  summary(model_intqrt)$coefficients["hy3_1", "Std. Error"]
+p_value <- 2 * pt(abs(t_stat), df = df.residual(model_intqrt), lower.tail = FALSE)
+t_stat
+p_value
+p_value < 0.01
+
+```
+Stat sig  at 1% level. 
+
+ii) spread on 6 and 34 monthn  tbill rates and add 
+
+```{r}
+intqrt$spread <- intqrt$spr63_1
+model_intqrt_spread <- lm(hy6 ~ hy3_1 + spread, data = intqrt)
+summary(model_intqrt_spread)
+
+t_stat_hy3 <- (coef(model_intqrt_spread)["hy3_1"] - 1) /
+  summary(model_intqrt_spread)$coefficients["hy3_1", "Std. Error"]
+p_value_hy3 <- 2 * pt(abs(t_stat_hy3), df = df.residual(model_intqrt_spread), lower.tail = FALSE)
+t_stat_hy3
+p_value_hy3
+p_value_hy3 < 0.01
+
+summary(model_intqrt_spread)$coefficients["spread", ]
+p_value_spread <- summary(model_intqrt_spread)$coefficients["spread", "Pr(>|t|)"]
+p_value_spread
+p_value_spread < 0.01
+```
+
+No 
+
+Yes
+
+Off.. what
+
+iii) Makes the thing  seem very unit root (persistent)
+
+iv) dummy the data on quarters and add those to the regression model. 
+
+7. A partial adjustment model 
