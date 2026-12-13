@@ -1,0 +1,588 @@
+---
+title: "Chapter 11 Computer Exercises"
+output: html_document
+---
+
+
+```{r}
+library(wooldridge)
+# library(car)
+```
+
+C1. HSEINV
+
+```{r}
+data("hseinv")
+head(hseinv)
+
+model_autocorr_linv <- lm(linv ~ lag(linv, 1), data = hseinv)
+summary(model_autocorr_linv)
+
+
+model_autocorr_detrend_linv <- lm(linv ~ lag(linv, 1) + t, data = hseinv)
+summary(model_autocorr_detrend_linv)
+```
+
+
+```{r}
+model_autocorr_lprice <- lm(lprice ~ lag(lprice, 1), data = hseinv)
+summary(model_autocorr_lprice)
+
+
+model_autocorr_detrend_lprice <- lm(lprice ~ lag(lprice, 1) + t, data = hseinv)
+summary(model_autocorr_detrend_lprice)
+```
+
+Both look unit root 
+
+ii) Estimate the equation 
+
+```{r}
+model_c1_ii <- lm(linvpc ~ lprice + t, data = hseinv)
+summary(model_c1_ii)
+```
+
+not stat sig 
+
+iii) 
+
+```{r}
+# 1) create time index
+hseinv$t <- 1:nrow(hseinv)
+
+# 2) linear detrend linvpc
+trend_fit <- lm(linvpc ~ t, data = hseinv)
+hseinv$linvpc_dt <- resid(trend_fit)   # detrended linvpc
+
+# 3) run part (ii) regression, but with detrended DV
+# replace x1 + x2 + ... with the RHS from part (ii)
+fit_iii <- lm(linvpc_dt ~ lprice + t, data = hseinv)
+summary(fit_iii)
+```
+
+R squared goes .04. Quite poor. Interesting. Seems R squared in ii describes the time trend as well. Then detrending the variable means R squared goes really down. 
+
+iv) Use difference of linvpc
+
+```{r}
+# create difference of linvpc
+hseinv$D_linvpc <- c(NA, diff(hseinv$linvpc))
+
+# run regression with differenced DV
+fit_iv <- lm(D_linvpc ~ lprice + t, data = hseinv)
+summary(fit_iv)
+```
+
+Time trend is no longer significant. 
+
+C2. EARNS 
+
+i) 
+```{r}
+data("earns")
+head(earns)
+
+model_earns <- lm(ghrwage ~ goutphr + goutph_1, data = earns)
+summary(model_earns)
+```
+
+Yes lag is stat sig.
+
+ii) Test H0: B1 + B2 = 1 
+
+```{r}
+library(car)
+linearHypothesis(model_earns, "goutphr + goutph_1 = 1")
+
+```
+
+
+iii) goutphr_2
+
+```{r}
+model_earns_iii <- lm(ghrwage ~ goutphr + goutph_1 + goutph_2, data = earns)
+summary(model_earns_iii)
+```
+
+No, not stat sig. 
+
+C3. NYSE
+
+```{r}
+data("nyse")
+head(nyse)
+
+model_nyse <- lm(return ~ return_1 + I(return_1^2), data = nyse)
+summary(model_nyse)
+```
+
+ii) Read up on conditioning 
+
+
+iii) drop quadratic but add interaction
+
+```{r}
+model_nyse_interaction <- lm(return ~ return_1 + return_1 * lag(return_1, 1), data = nyse)
+summary(model_nyse_interaction)
+```
+
+
+iv) Not useful! 
+
+C4. PHILLIPS 
+
+i) first difference form 
+```{r}
+data("phillips")
+head(phillips)
+
+# first difference form
+model_phillips_diff <- lm(diff(inf) ~ diff(unem), data = phillips)
+summary(model_phillips_diff)
+```
+
+Inverse relationship. This make sense because big gains in employment probably result in inreases in inflation, and vice versa. 
+
+Very related in size. 
+
+Stat sig to 1% level.
+
+ii) need rest of chapter to answer. 
+
+C5. 11.27
+
+i) Add a linear time trend 
+
+```{r}
+data("fertil3")
+head(fertil3)
+model_fertil3_trend <- lm(gfr ~ cpe + cpe_1 + cpe_2 + t, data = fertil3)
+summary(model_fertil3_trend)
+```
+
+Yes
+
+ii) Remove t and add ww2 and pll 
+```{r}
+model_fertil3_trend_ww2_pill <- lm(gfr ~ cpe + cpe_1 + cpe_2 + ww2 + pill, data = fertil3)
+summary(model_fertil3_trend_ww2_pill)
+
+linearHypothesis(model_fertil3_trend_ww2_pill, c("ww2 = 0", "pill = 0"))
+```
+
+They are jointly significant 
+
+iii) Add t back to ii
+
+```{r}
+model_fertil3_trend_ww2_pill_t <- lm(gfr ~ cpe + cpe_1 + cpe_2 + ww2 + pill + t, data = fertil3)
+summary(model_fertil3_trend_ww2_pill_t)
+```
+Now sign of coefficient on t flips positive and signifiance goes away. 
+
+Pill stays about the same 
+
+iv) Now estimate LRP and obtain standard error. 
+
+```{r}
+# LRP is sum of coefficients on cpe, cpe_1, and cpe_2
+LRP <- sum(coef(model_fertil3_trend_ww2_pill_t)[c("cpe", "cpe_1", "cpe_2")])
+# obtain standard error using delta method
+library(car)
+linearHypothesis(model_fertil3_trend_ww2_pill_t, "cpe + cpe_1 + cpe_2 = 0")
+LRP
+# obtain standard error using delta method
+library(msm)
+se_LRP <- deltamethod(~ x1 + x2 + x3, coef(model_fertil3_trend_ww2_pill_t), vcov(model_fertil3_trend_ww2_pill_t)[c("cpe", "cpe_1", "cpe_2"), c("cpe", "cpe_1", "cpe_2")])
+se_LRP
+```
+
+LRP was .101 and standard error of .030
+
+Using first difference model, LRP is now -0.14 and standard error is 
+
+No, not a robust finding. 
+
+C6. INVEN 
+
+i) INVEN 
+
+```{r}
+data("inven")
+head(inven)
+
+model_cinven <- lm(cinven ~ cgdp, data = inven)
+summary(model_cinven)
+```
+
+yeah, stat sig greater than 0 
+
+ii) add r3 
+
+```{r}
+model_cinven_r3 <- lm(cinven ~ cgdp + r3, data = inven)
+summary(model_cinven_r3)
+```
+
+Decreases inventories, but isn't stat sig. 
+
+iii) Does r3 work better than cr3t 
+
+```{r}
+model_cinven_cr3t <- lm(cinven ~ cgdp + cr3, data = inven)
+summary(model_cinven_cr3t)
+```
+
+No it doesn't. 
+
+C7. CONSUMP 
+
+i) Test PIH
+
+```{r}
+data("CONSUMP")
+head(consump)
+
+model_consump <- lm(gc ~ gc_1, data = consump)
+summary(model_consump)
+```
+
+H0 gc_1 = 0 and this is rejected at 1% level. 
+
+ii) Add gy_1 i3_1, inf_1 
+
+```{r}
+model_consump_full <- lm(gc ~ gc_1 + gy_1 + lag(i3, 1) + lag(inf, 1), data = consump)
+summary(model_consump_full)
+
+linearHypothesis(model_consump_full, c("gy_1 = 0", "lag(i3, 1) = 0", "lag(inf, 1) = 0"))
+```
+
+Individually not really significant, but jointly significant at the 5% level. 
+
+iii) pvalue on gc)_1
+
+pvalue gets bigger so gc_1 gets less significant. 
+
+iv) F test for all 4 explanatory var for ii
+
+```{r}
+linearHypothesis(model_consump_full, c("gc_1 = 0", "gy_1 = 0", "lag(i3, 1) = 0", "lag(inf, 1) = 0"))
+```
+
+significant at 5% level. 
+
+Yeah, it agrees with part i. 
+
+C8. PHILLIPS
+
+i) Estimate an AR(1) 
+
+```{r}
+data("PHILLIPS")
+head(phillips)
+
+limited_phillips <- phillips[phillips$year < 2004, ]
+
+
+model_phillips_ar1 <- lm(unem ~ unem_1, data = limited_phillips)
+summary(model_phillips_ar1)
+
+# forecast <- model_phillips_ar1$coefficients
+b0 <- coef(model_phillips_ar1)["(Intercept)"]
+b0
+b1 <- coef(model_phillips_ar1)["unem_1"]
+b1
+
+b0 + b1 * limited_phillips$unem_1[nrow(limited_phillips)]
+
+
+```
+
+5.5% in reality, so not terribly far!
+
+ii) add lag to AR(1)
+
+```{r}
+head(phillips)
+model_phillips_lag <- lm(unem ~ unem_1 + lag(unem_1, 1), data = phillips)
+summary(model_phillips_lag)
+
+summary(lm(unem ~ unem_1 + lag(unem_1, 1) + inf_1, data = phillips))
+
+inf_1 is stat sig 
+
+iii) redo i with ii 
+
+```{r}
+
+b0_lag <- coef(model_phillips_lag)["(Intercept)"]
+b0_lag
+b1_lag <- coef(model_phillips_lag)["unem_1"]
+b1_lag
+b2_lag <- coef(model_phillips_lag)["lag(unem_1, 1)"]
+b2_lag
+b3_lag <- coef(model_phillips_lag)["inf_1"]
+b3_lag
+b0_lag + b1_lag * limited_phillips$unem_1[nrow(limited_phillips)] + b2_lag * lag(limited_phillips$unem_1, 1)[nrow(limited_phillips)] + b3_lag * limited_phillips$inf_1[nrow(limited_phillips)]
+
+iv) create a confidence interval 
+
+blah lbah
+
+C9. TRAFFIC2 
+
+i) first order autocorrelation coeff prcfat 
+
+```{r}
+data("TRAFFIC2")
+head(traffic2)
+
+model_traffic2 <- lm(prcfat ~ prcfat_1, data = traffic2)
+summary(model_traffic2)
+```
+
+Could be unit root as 0.71 which is quite high and means very persistent. 
+
+ii) 
+
+```{r}
+head(traffic2)
+traffic2_diff <- transform(
+	traffic2,
+	d_prcfat = c(NA, diff(prcfat)),
+	d_unem = c(NA, diff(unem))
+)
+
+model_traffic2_diff <- lm(
+	d_prcfat ~ t + feb + mar + apr + may + jun + jul + aug + sep + oct + nov + dec + wkends + d_unem + spdlaw + beltlaw,
+	data = traffic2_diff
+)
+summary(model_traffic2_diff)
+```
+
+iii) Defiitely shouldn't always first difference. 
+
+C10. PHILLIPS 
+
+i) Reestimate 11.19 
+```{r}
+data("PHILLIPS")
+
+model_phillips <- lm(cinf ~ unem, data = phillips)
+summary(model_phillips)
+```
+
+Data naturally cuts off at 2003, so not sure what "updated data set means"
+
+ii) cunem
+```{r}
+(2.82) / (.5176)
+```
+Not dramatically different 
+
+iii) first order autocorr of unem 
+
+```{r}
+cor(phillips$unem, phillips$unem_1, use = "complete.obs")
+```
+
+iv) cunem 
+
+```{r}
+model_cunem <- lm(cinf ~ cunem, data = phillips)
+summary(model_cunem)
+```
+
+cunem higher r squared 
+
+
+C11. Okun's Law 
+
+i) est Okun's law 
+
+```{r}
+data("okun")
+head(okun)
+model_okum <- lm(pcrgdp ~ unem, data = okun)
+summary(model_okum)
+```
+
+No the values are 3 and -2 they are 6 and -.5
+No, I didn't expect it to be exactly 3 and -2 
+
+ii) Test b1 = -2 
+
+```{r}
+linearHypothesis(model_okum, "unem = -2")
+```
+
+p-value close to 0 and rejects at <1% level. So we reject the null hypothesis that b1 = -2.
+
+iii) test v0 = 3 
+
+```{r}
+linearHypothesis(model_okum, "unem = 3")
+```
+
+Yes it's a very strong rejection it is not 3. 
+
+iv) Find F and pval for b0 = 3 and b1 = -2 against the alt that H0 is false. 
+
+```{r}
+linearHypothesis(model_okum, c("(Intercept) = 3", "unem = -2"))
+```
+
+Rejects heavily. Data rejects Okun's law heavily. 
+
+C12. MINWAGE 
+
+i) autorr of gwage232. is it weakly dependent? 
+
+```{r}
+data("minwage")
+head(minwage)
+
+
+acf(minwage$gwage232, na.action = na.pass)
+
+minwage$gwage232_1 <- c(NA, head(minwage$gwage232, -1))
+model_gwage232_ar1 <- lm(gwage232 ~ gwage232_1, data = minwage)
+
+phi_hat <- coef(model_gwage232_ar1)["gwage232_1"]
+rho1_hat <- cor(minwage$gwage232, minwage$gwage232_1, use = "complete.obs")
+root_hat <- 1 / phi_hat
+
+c(phi_hat = phi_hat, rho1_hat = rho1_hat, root_hat = root_hat)
+```
+
+This is evidence that gwage is weakly dependent. 
+
+ii) Estimate $gwage232_t = \beta_0 + \beta_1*gwage232_{t-1} + \beta_2 * gmwage_t + \beta_3 * gcpi + u_{t}$
+
+```{r}
+model_gwage232 <- lm(gwage232 ~ gwage232_1 + gmwage + gcpi, data = minwage)
+summary(model_gwage232)
+```
+
+
+Yes, an increase innfederal minimum wage has a 15% effect on gwage232 contemporaneously, nd very statistically significantly. 
+
+iii) Now add lagged gemp232 
+
+```{r}
+minwage$gemp232_1 <- c(NA, head(minwage$gemp232, -1))
+model_gwage232_lag <- lm(gwage232 ~ gwage232_1 + gmwage + gcpi + gemp232_1, data = minwage)
+summary(model_gwage232_lag)
+```
+
+Yes it is also stat sig. 
+
+iv) F test 
+
+```{r}
+linearHypothesis(model_gwage232_lag, c("gwage232_1 = 0", "gemp232_1 = 0"))
+```
+
+Very sig
+
+v) gmwage on gwage232_1 and gemp232_1 
+
+```{r}
+model_gmwage <- lm(gmwage ~ gwage232_1 + gemp232_1, data = minwage)
+summary(model_gmwage)
+```
+
+R-squared is fairly low and no stat signess. This makes sense because gwage and gemp lagged do not explain gmwage, but ather correlate with gmwage which drives growth in wages in a specific subsector. 
+
+C13. BEVERIDGE
+
+i) autocorr of urate urate_1 
+
+```{r}
+data("beveridge")
+head(beveridge)
+
+cor(beveridge$urate, beveridge$urate_1, use = "complete.obs")
+```
+
+unbelievably close to unit root 
+
+ii) vrate 
+```{r}
+cor(beveridge$vrate, beveridge$vrate_1, use = "complete.obs")
+```
+
+highly unit root as well
+
+iii) urate regress on vrate 
+
+```{r}
+model_urate_vrate <- lm(urate ~ vrate, data = beveridge)
+summary(model_urate_vrate)
+```
+Yes, negative effect. 
+
+iv) Is confidence interval trustworthy? 
+
+If unit root, then errors have high serial correlation, and therefore SEs are not good and therefore CIs are not good 
+
+v) diff urate and vrate. How does slope change and is it stat sig diff from 0?
+
+```{r}
+beveridge$curate <- c(NA, diff(beveridge$urate))
+beveridge$cvrate <- c(NA, diff(beveridge$vrate))
+model_diff <- lm(curate ~ cvrate, data = beveridge)
+summary(model_diff)
+```
+
+stat signess goes away. 
+
+woh... purpose of differencing is to remove serial correlation (unit rootness)
+
+
+C14. APPROVAL 
+
+i) Compute first order autocorr 
+
+```{r}
+data("approval")
+head(approval)
+
+approval$approve_1 <- c(NA, head(approval$approve, -1))
+approval$lrgasprice_1 <- c(NA, head(approval$lrgasprice, -1))
+
+cor(approval$approve, approval$approve_1, use = "complete.obs")
+cor(approval$lrgasprice, approval$lrgasprice_1, use = "complete.obs")
+```
+
+Yes, both llook strongly unit root 
+
+ii) Hesitate t estimate by OLS because if lrgasprice and approve are both highly unit root then it causes issues with the standard errors due to serial correlation. 
+
+iii) Estimate ii by diffing 
+
+```{r}
+approval$capprove <- c(NA, diff(approval$approve))
+approval$clcpifood <- c(NA, diff(approval$lcpifood))
+approval$clrgasprice <- c(NA, diff(approval$lrgasprice))
+approval$cunemploy <- c(NA, diff(approval$unemploy))
+model_diff_approval <- lm(capprove ~ clcpifood + clrgasprice + cunemploy + X11.Sep + iraqinvade, data = approval)
+summary(model_diff_approval)
+```
+
+Sign is as I'd expect for b2 in that id expect an increase in gas price to result in a negative change in approval. 
+
+It is not stat sig though. 
+
+iv) Sep 11 had a strong impect on approval ratings, and to a stat sig degree. 
+
+v) add lsp500 
+
+```{r}
+approval$clsp500 <- c(NA, diff(approval$lsp500))
+model_diff_approval2 <- lm(capprove ~ clcpifood + clrgasprice + cunemploy + X11.Sep + iraqinvade + clsp500, data = approval)
+summary(model_diff_approval2)
+```
+
+Implies that a positive change in the sp500 resulted in a negative approval on ratings, but not to a stat sig degree. 

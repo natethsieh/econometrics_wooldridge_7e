@@ -17,7 +17,12 @@ Facets of random walk:
 - We have little information on how to predict yt+1 so our best prdiction is yt and the expected value of the noise is 0 
 
 
-Review
-- Some of the underlying / raw functionality of how E(x) and Var(x) can be applied and their mathematical properties. And relation between the two functions.
-- Brush up on derivation of Cov, Var, and Corr functions. How come you are able to operate with these? What are the underlying functions / shapes? Where can I touch up on this? 
-- What is E(x | ...) really in practice and expanded. 
+Read up on E(x|...) what does the given translate to mathematicallY? 
+
+Reminder:
+- How to think comparatively across different regressions. 
+    - Dimensions: size of coefficients, stat signess, R-squared
+    - How do you think about evaluating what is a "better" model when negative findings could trump any given model? 
+- How can things be individually insiginificant (all of them), but jointly significant? 
+    - Means that they all correlate with one another (maybe another variable not observed that they all correlate with that has much stronger statistical significance)
+- At some point review how to think of all these operations in terms of mat muls 
