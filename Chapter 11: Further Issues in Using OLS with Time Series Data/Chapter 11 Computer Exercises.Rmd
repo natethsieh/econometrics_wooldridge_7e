@@ -48,7 +48,7 @@ iii)
 
 ```{r}
 # 1) create time index
-hseinv$t <- 1:nrow(hseinv)
+hseinv$t <- seq_len(nrow(hseinv))
 
 # 2) linear detrend linvpc
 trend_fit <- lm(linvpc ~ t, data = hseinv)
@@ -309,6 +309,7 @@ model_phillips_lag <- lm(unem ~ unem_1 + lag(unem_1, 1), data = phillips)
 summary(model_phillips_lag)
 
 summary(lm(unem ~ unem_1 + lag(unem_1, 1) + inf_1, data = phillips))
+```
 
 inf_1 is stat sig 
 
@@ -325,6 +326,7 @@ b2_lag
 b3_lag <- coef(model_phillips_lag)["inf_1"]
 b3_lag
 b0_lag + b1_lag * limited_phillips$unem_1[nrow(limited_phillips)] + b2_lag * lag(limited_phillips$unem_1, 1)[nrow(limited_phillips)] + b3_lag * limited_phillips$inf_1[nrow(limited_phillips)]
+```
 
 iv) create a confidence interval 
 
